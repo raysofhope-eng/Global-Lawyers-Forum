@@ -192,6 +192,39 @@ export function IssuedDocuments({
   onChange?: () => void;
 }) {
   const [preview, setPreview] = useState<CertificateSummary | null>(null);
+  const client = useQueryClient();
+  const [action, setAction] = useState<{
+    document: CertificateSummary;
+    kind: "regenerate" | "resend";
+  } | null>(null);
+  const [notice, setNotice] = useState("");
+  const perform = useMutation({
+    mutationFn: async () => {
+      if (!action) return;
+      return api<{ recipient?: string }>(
+        `/admin/certificates/${action.document.id}/${action.kind}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version: action.document.version }),
+        },
+      );
+    },
+    onSuccess: async (result) => {
+      setNotice(
+        action?.kind === "regenerate"
+          ? "Document regenerated. All portal links now use the updated copy. You can resend it by email."
+          : `Email queued for ${result?.recipient}.`,
+      );
+      setAction(null);
+      setPreview(null);
+      await Promise.all(
+        ["certificates", "issued-documents", "designations"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+      onChange?.();
+    },
+  });
   const [revoke, setRevoke] = useState<CertificateSummary | null>(null);
   const mutation = useMutation({
     mutationFn: (id: string) =>
@@ -203,6 +236,11 @@ export function IssuedDocuments({
   });
   return (
     <>
+      {notice && (
+        <p role="status" className="inline-success">
+          {notice}
+        </p>
+      )}
       {!documents.length ? (
         <div className="empty-state">
           <p>No documents have been issued yet.</p>
@@ -243,6 +281,28 @@ export function IssuedDocuments({
                       Download DOCX
                     </a>
                     {admin && (
+                      <>
+                        <button
+                          className="btn btn-ghost"
+                          onClick={() => {
+                            perform.reset();
+                            setAction({ document, kind: "regenerate" });
+                          }}
+                        >
+                          Regenerate docs
+                        </button>
+                        <button
+                          className="btn btn-ghost"
+                          onClick={() => {
+                            perform.reset();
+                            setAction({ document, kind: "resend" });
+                          }}
+                        >
+                          Resend email
+                        </button>
+                      </>
+                    )}
+                    {admin && (
                       <button
                         className="text-button danger"
                         onClick={() => setRevoke(document)}
@@ -264,12 +324,69 @@ export function IssuedDocuments({
           wide
         >
           <div className="dialog-body">
-            <DocumentPreview url={preview.downloadUrl} />
+            <DocumentPreview
+              url={`${preview.downloadUrl}?v=${preview.version}`}
+            />
           </div>
           <div className="dialog-footer">
             <a className="btn btn-gold" href={preview.downloadUrl}>
               Download DOCX
             </a>
+          </div>
+        </Dialog>
+      )}
+      {action && (
+        <Dialog
+          title={
+            action.kind === "regenerate"
+              ? "Regenerate document?"
+              : "Resend document by email?"
+          }
+          onClose={() => {
+            if (!perform.isPending) setAction(null);
+          }}
+        >
+          <div className="dialog-body">
+            <p>
+              <strong>{action.document.name}</strong> -{" "}
+              {documentTitle(action.document.type)}
+            </p>
+            <p>
+              {action.document.designation} - Signed by{" "}
+              {action.document.signer === "chairman"
+                ? "Chairman"
+                : "General Secretary"}
+            </p>
+            <p>
+              {action.kind === "regenerate"
+                ? "Replace the current document with the latest saved profile information? The original role, term and signing authority will be preserved. Email it separately after reviewing the updated copy."
+                : "Send the current document to this member's latest saved email address?"}
+            </p>
+            {perform.error && (
+              <p role="alert" className="field-error">
+                {perform.error.message}
+              </p>
+            )}
+          </div>
+          <div className="dialog-footer">
+            <button
+              className="btn btn-ghost"
+              disabled={perform.isPending}
+              onClick={() => setAction(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="btn btn-gold"
+              disabled={perform.isPending}
+              onClick={() => perform.mutate()}
+            >
+              {perform.isPending
+                ? "Please wait..."
+                : action.kind === "regenerate"
+                  ? "Confirm regeneration"
+                  : "Confirm and send email"}
+            </button>
           </div>
         </Dialog>
       )}
@@ -334,5 +451,11 @@ export function MemberIssuedDocuments({
         {query.error.message}
       </p>
     );
-  return <IssuedDocuments documents={query.data} />;
+  return (
+    <IssuedDocuments
+      documents={query.data}
+      admin
+      onChange={() => void query.refetch()}
+    />
+  );
 }

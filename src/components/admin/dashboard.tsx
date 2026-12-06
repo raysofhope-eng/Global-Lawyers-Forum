@@ -14,6 +14,7 @@ import { useSession, useSignOut } from "@/hooks/use-session";
 import { LoginForm } from "@/components/auth/login-form";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
+import { AdminProfileEditor } from "./profile-editor";
 import { profileFields } from "@/components/ui/form-field";
 import { AppointmentWorkspace } from "./designations";
 import { MemberIssuedDocuments } from "@/components/documents/certificate-panel";
@@ -395,6 +396,7 @@ function MemberReview({ id, close }: { id: string; close: () => void }) {
           </p>
         ) : (
           <>
+            <AdminProfileEditor member={detail.data} />
             <h3>Profile</h3>
             <dl className="detail-grid">
               {profileFields.map((field) => (

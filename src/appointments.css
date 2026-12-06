@@ -381,3 +381,32 @@
     max-width: none;
   }
 }
+
+.profile-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.admin-profile-editor input,
+.admin-profile-editor textarea {
+  width: 100%;
+  font-size: 16px;
+}
+.profile-change-list {
+  display: grid;
+  gap: 16px;
+}
+.profile-change-list dt {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.profile-change-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 640px) {
+  .profile-edit-grid {
+    grid-template-columns: 1fr;
+  }
+}
